@@ -1,4 +1,5 @@
 import {cookies} from 'next/headers'
+import {refreshAccess} from '@/lib/auth'
 
 export async function POST(request:Request) {
     const {text} = await request.json()
@@ -9,7 +10,7 @@ export async function POST(request:Request) {
         return Response.json({error: 'Not logged in'}, {status: 401})
     }
 
-    const res = await fetch(`${process.env.API_URL}/api/questions/`, {
+    let res = await fetch(`${process.env.API_URL}/api/questions/`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -17,6 +18,19 @@ export async function POST(request:Request) {
         },
         body: JSON.stringify({text}),
     })
+        if (res.status === 401) {
+        const newToken = await refreshAccess()
+        if (newToken) {
+            res = await fetch(`${process.env.API_URL}/api/questions/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${newToken}`
+                },
+                body: JSON.stringify({text}),
+            })
+        }
+    }
 
     const data = await res.json()
     return Response.json(data, {status: res.status})
