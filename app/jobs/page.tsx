@@ -1,24 +1,20 @@
 'use client'
-import {useQuery} from '@tanstack/react-query'
 import { useState } from 'react'
+import { useJobStream } from '@/lib/useJobStream'
 
+// Live job view over SSE (replaces the old 2-second polling)
 function JobStatus({ id }: { id: number }) {
-  const { data, isLoading, error } = useQuery({
-    queryKey: ['job', id],
-    queryFn: async () => {
-      const res = await fetch(`/api/questions/${id}`)
-      if (!res.ok) throw new Error(`Failed (${res.status})`)
-      return res.json()
-    },
-    refetchInterval: (query) => {
-      const status = query.state.data?.status
-      return status === 'done' || status === 'error' ? false : 2000
-},
-  })
+  const { status, words, error } = useJobStream(id)
+  const live = status !== 'done' && status !== 'error'
 
-  if (isLoading) return <span> loading...</span>
-  if (error) return <span> error: {error.message}</span>
-  return <span> {data.status} ({data.progress}%)</span>
+  return (
+    <span>
+      <span className="text-sm text-gray-500">[{status}]</span>{' '}
+      {words.join(' ')}
+      {live && <span className="animate-pulse">▍</span>}
+      {error && <span className="text-red-600"> {error}</span>}
+    </span>
+  )
 }
 
 export default function JobsPage() {
